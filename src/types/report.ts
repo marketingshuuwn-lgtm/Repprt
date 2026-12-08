@@ -9,11 +9,25 @@ export interface MetricValues {
   chat: number;
 }
 
+/** نتائج الحملة الإعلانية (مدفوع فقط) */
+export interface CampaignData {
+  enabled: boolean;
+  directions: number;
+  calls: number;
+  website: number;
+  saves: number; // حفظ أو مشاركة
+  spend: number; // بالريال
+  note: string; // مثل: من 10 نوفمبر
+}
+
 export interface ReportData {
   companyName: string;
   companySubtitle: string;
   dateFrom: string;
   dateTo: string;
+  /** قيم ISO اختيارية للتقويم */
+  dateFromIso: string;
+  dateToIso: string;
   baselineLabel: string;
   currentPeriodLabel: string;
   current: MetricValues;
@@ -26,6 +40,7 @@ export interface ReportData {
   showInsight: boolean;
   insightText: string;
   agencyName: string;
+  campaign: CampaignData;
 }
 
 export interface MetricTheme {
@@ -77,11 +92,46 @@ export const METRIC_THEMES: MetricTheme[] = [
   },
 ];
 
+export const ARABIC_MONTHS = [
+  'يناير',
+  'فبراير',
+  'مارس',
+  'أبريل',
+  'مايو',
+  'يونيو',
+  'يوليو',
+  'أغسطس',
+  'سبتمبر',
+  'أكتوبر',
+  'نوفمبر',
+  'ديسمبر',
+];
+
+/** يحول YYYY-MM-DD إلى «1 نوفمبر 2026» */
+export function formatArabicDate(iso: string): string {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || '';
+  const [y, m, d] = iso.split('-').map(Number);
+  const monthName = ARABIC_MONTHS[(m || 1) - 1] || '';
+  return `${d} ${monthName} ${y}`;
+}
+
+export const DEFAULT_CAMPAIGN: CampaignData = {
+  enabled: false,
+  directions: 0,
+  calls: 0,
+  website: 0,
+  saves: 0,
+  spend: 0,
+  note: '',
+};
+
 export const DEFAULT_NOVEMBER_REPORT: ReportData = {
   companyName: 'اسم الجهة / الشركة',
   companySubtitle: 'تقرير أداء الملف التجاري على جوجل',
   dateFrom: '1 نوفمبر 2026',
   dateTo: '30 نوفمبر 2026',
+  dateFromIso: '2026-11-01',
+  dateToIso: '2026-11-30',
   baselineLabel: 'خط الأساس (أكتوبر)',
   currentPeriodLabel: 'نوفمبر 2026',
   current: {
@@ -104,6 +154,7 @@ export const DEFAULT_NOVEMBER_REPORT: ReportData = {
   showInsight: true,
   insightText: 'ارتفاع ملحوظ في طلبات الاتجاهات والمكالمات المباشرة مقارنة بنقطة البدء.',
   agencyName: 'وكالة نقرة',
+  campaign: { ...DEFAULT_CAMPAIGN },
 };
 
 export function sumMetrics(values: MetricValues): number {
@@ -123,6 +174,11 @@ export function getTotals(data: ReportData) {
     ? sumMetrics(data.baseline)
     : Math.max(0, Number(data.manualBaselineTotal) || 0);
   return { currentTotal, baselineTotal };
+}
+
+/** العضوي = الملف − الإعلان (لا يقل عن صفر) */
+export function getOrganic(profile: number, ads: number): number {
+  return Math.max(0, (Number(profile) || 0) - (Number(ads) || 0));
 }
 
 export interface DeltaInfo {
@@ -161,7 +217,9 @@ export function computeDelta(current: number, baseline: number): DeltaInfo {
 
   const rawPercent = ((current - baseline) / baseline) * 100;
   const rounded = Math.round(rawPercent * 10) / 10;
-  const absFormatted = Number.isInteger(rounded) ? `${Math.abs(rounded)}%` : `${Math.abs(rounded).toFixed(1)}%`;
+  const absFormatted = Number.isInteger(rounded)
+    ? `${Math.abs(rounded)}%`
+    : `${Math.abs(rounded).toFixed(1)}%`;
   const formattedPercent = diff > 0 ? `+${absFormatted}` : diff < 0 ? `-${absFormatted}` : '0%';
 
   return {

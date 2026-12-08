@@ -9,13 +9,17 @@ import {
   PhoneCall,
   Globe,
   MessageCircle,
+  Megaphone,
+  Bookmark,
 } from 'lucide-react';
 import {
   DEFAULT_NOVEMBER_REPORT,
+  DEFAULT_CAMPAIGN,
   METRIC_THEMES,
   MetricKey,
   ReportData,
   getTotals,
+  formatArabicDate,
 } from '../types/report';
 
 interface EditorPanelProps {
@@ -32,6 +36,7 @@ const SMALL_ICONS: Record<MetricKey, React.FC<{ className?: string; style?: Reac
 
 export const EditorPanel: React.FC<EditorPanelProps> = ({ data, onChange }) => {
   const { currentTotal, baselineTotal } = getTotals(data);
+  const campaign = data.campaign || DEFAULT_CAMPAIGN;
 
   const updateField = <K extends keyof ReportData>(key: K, value: ReportData[K]) => {
     onChange({ ...data, [key]: value });
@@ -48,11 +53,33 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ data, onChange }) => {
     });
   };
 
+  const updateCampaign = <K extends keyof typeof campaign>(key: K, value: (typeof campaign)[K]) => {
+    onChange({
+      ...data,
+      campaign: { ...campaign, [key]: value },
+    });
+  };
+
+  const updateCampaignNumber = (key: 'directions' | 'calls' | 'website' | 'saves' | 'spend', raw: string) => {
+    const parsed = raw === '' ? 0 : Math.max(0, parseFloat(raw) || 0);
+    updateCampaign(key, parsed);
+  };
+
+  const handleDateIso = (field: 'dateFromIso' | 'dateToIso', iso: string) => {
+    const labelField = field === 'dateFromIso' ? 'dateFrom' : 'dateTo';
+    onChange({
+      ...data,
+      [field]: iso,
+      [labelField]: formatArabicDate(iso),
+    });
+  };
+
   const handleReset = () => {
     onChange({
       ...DEFAULT_NOVEMBER_REPORT,
       current: { ...DEFAULT_NOVEMBER_REPORT.current },
       baseline: { ...DEFAULT_NOVEMBER_REPORT.baseline },
+      campaign: { ...DEFAULT_CAMPAIGN },
     });
   };
 
@@ -61,7 +88,6 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ data, onChange }) => {
       dir="rtl"
       className="no-print flex h-full flex-col border-l border-[#dfe5dc] bg-[#fafbf7]"
     >
-      {/* Panel Header */}
       <div className="flex items-center justify-between border-b border-[#dfe5dc] px-5 py-4">
         <div>
           <h2 className="text-[14px] font-bold text-[#202e28]">تعديل معطيات التقرير</h2>
@@ -78,7 +104,6 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ data, onChange }) => {
         </button>
       </div>
 
-      {/* Scrollable Controls */}
       <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
         {/* 1. Entity Info */}
         <div className="space-y-2.5">
@@ -114,7 +139,7 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ data, onChange }) => {
           </div>
         </div>
 
-        {/* 2. Date Range & Baseline Labels */}
+        {/* 2. Date Range */}
         <div className="space-y-2.5 border-t border-[#dfe5dc] pt-4">
           <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#194c3c]">
             <CalendarRange className="h-3.5 w-3.5" />
@@ -125,20 +150,22 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ data, onChange }) => {
             <div>
               <label className="mb-1 block text-[11px] font-medium text-[#667068]">من تاريخ</label>
               <input
-                type="text"
-                value={data.dateFrom}
-                onChange={(e) => updateField('dateFrom', e.target.value)}
+                type="date"
+                value={data.dateFromIso || ''}
+                onChange={(e) => handleDateIso('dateFromIso', e.target.value)}
                 className="w-full rounded-xl border border-[#dfe5dc] bg-white px-2.5 py-1.5 text-[12px] text-[#202e28] outline-none transition focus:border-[#194c3c]"
               />
+              <p className="mt-0.5 text-[10px] text-[#667068]">{data.dateFrom}</p>
             </div>
             <div>
               <label className="mb-1 block text-[11px] font-medium text-[#667068]">إلى تاريخ</label>
               <input
-                type="text"
-                value={data.dateTo}
-                onChange={(e) => updateField('dateTo', e.target.value)}
+                type="date"
+                value={data.dateToIso || ''}
+                onChange={(e) => handleDateIso('dateToIso', e.target.value)}
                 className="w-full rounded-xl border border-[#dfe5dc] bg-white px-2.5 py-1.5 text-[12px] text-[#202e28] outline-none transition focus:border-[#194c3c]"
               />
+              <p className="mt-0.5 text-[10px] text-[#667068]">{data.dateTo}</p>
             </div>
           </div>
 
@@ -168,12 +195,12 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ data, onChange }) => {
           </div>
         </div>
 
-        {/* 3. Metrics Input Table */}
+        {/* 3. Metrics */}
         <div className="space-y-2.5 border-t border-[#dfe5dc] pt-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#194c3c]">
               <BarChart3 className="h-3.5 w-3.5" />
-              <span>الإحصائيات (بدون الحجوزات)</span>
+              <span>إحصائيات الملف التجاري</span>
             </div>
             <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-[#667068]">
               <input
@@ -186,14 +213,12 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ data, onChange }) => {
             </label>
           </div>
 
-          {/* Column Headers */}
           <div className="grid grid-cols-12 items-center gap-2 px-1 text-[10.5px] font-semibold text-[#667068]">
             <div className="col-span-6">البند</div>
             <div className="col-span-3 text-center">وين كنا</div>
             <div className="col-span-3 text-center text-[#194c3c]">فين صرنا</div>
           </div>
 
-          {/* 4 Channel Rows */}
           <div className="space-y-2">
             {METRIC_THEMES.map((theme) => {
               const Icon = SMALL_ICONS[theme.key];
@@ -202,7 +227,7 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ data, onChange }) => {
                   key={theme.key}
                   className="grid grid-cols-12 items-center gap-2 rounded-xl border border-[#dfe5dc] bg-white px-2.5 py-2"
                 >
-                  <div className="col-span-6 flex items-center gap-2 min-w-0">
+                  <div className="col-span-6 flex min-w-0 items-center gap-2">
                     <span
                       className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg"
                       style={{ backgroundColor: theme.softBg, color: theme.accent }}
@@ -238,11 +263,8 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ data, onChange }) => {
             })}
           </div>
 
-          {/* Total Interactions Summary / Manual Override */}
           <div className="grid grid-cols-12 items-center gap-2 rounded-xl border border-[#194c3c]/20 bg-[#eef2e9] px-2.5 py-2">
-            <div className="col-span-6 text-[11.5px] font-bold text-[#194c3c]">
-              كلّ التفاعلات
-            </div>
+            <div className="col-span-6 text-[11.5px] font-bold text-[#194c3c]">كلّ التفاعلات</div>
             <div className="col-span-3">
               {data.autoSumTotal ? (
                 <div className="py-1 text-center text-[12px] font-semibold text-[#667068] tabular-nums">
@@ -280,7 +302,113 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ data, onChange }) => {
           </div>
         </div>
 
-        {/* 4. Display Options & Note */}
+        {/* 4. Campaign */}
+        <div className="space-y-2.5 border-t border-[#dfe5dc] pt-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#194c3c]">
+              <Megaphone className="h-3.5 w-3.5" />
+              <span>نتائج الحملة الإعلانية</span>
+            </div>
+            <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-[#667068]">
+              <input
+                type="checkbox"
+                checked={campaign.enabled}
+                onChange={(e) => updateCampaign('enabled', e.target.checked)}
+                className="h-3.5 w-3.5 rounded accent-[#194c3c]"
+              />
+              <span>إظهار في البطاقة</span>
+            </label>
+          </div>
+
+          {campaign.enabled && (
+            <div className="space-y-2.5 rounded-2xl border border-[#dfe5dc] bg-white p-3">
+              <p className="text-[10.5px] leading-relaxed text-[#667068]">
+                أدخل أرقام الإعلان فقط. يُحسب الباقي من الملف تلقائياً (الملف − الإعلان).
+              </p>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="mb-1 flex items-center gap-1 text-[10.5px] font-medium text-[#667068]">
+                    <PhoneCall className="h-3 w-3" /> مكالمات الإعلان
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={campaign.calls}
+                    onChange={(e) => updateCampaignNumber('calls', e.target.value)}
+                    className="w-full rounded-lg border border-[#dfe5dc] px-2 py-1.5 text-center text-[12px] font-semibold tabular-nums outline-none focus:border-[#194c3c]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 flex items-center gap-1 text-[10.5px] font-medium text-[#667068]">
+                    <Navigation className="h-3 w-3" /> اتجاهات الإعلان
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={campaign.directions}
+                    onChange={(e) => updateCampaignNumber('directions', e.target.value)}
+                    className="w-full rounded-lg border border-[#dfe5dc] px-2 py-1.5 text-center text-[12px] font-semibold tabular-nums outline-none focus:border-[#194c3c]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 flex items-center gap-1 text-[10.5px] font-medium text-[#667068]">
+                    <Globe className="h-3 w-3" /> زيارات الموقع
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={campaign.website}
+                    onChange={(e) => updateCampaignNumber('website', e.target.value)}
+                    className="w-full rounded-lg border border-[#dfe5dc] px-2 py-1.5 text-center text-[12px] font-semibold tabular-nums outline-none focus:border-[#194c3c]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 flex items-center gap-1 text-[10.5px] font-medium text-[#667068]">
+                    <Bookmark className="h-3 w-3" /> حفظ / مشاركة
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={campaign.saves}
+                    onChange={(e) => updateCampaignNumber('saves', e.target.value)}
+                    className="w-full rounded-lg border border-[#dfe5dc] px-2 py-1.5 text-center text-[12px] font-semibold tabular-nums outline-none focus:border-[#194c3c]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="mb-1 block text-[10.5px] font-medium text-[#667068]">
+                    الإنفاق (ر.س)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={campaign.spend}
+                    onChange={(e) => updateCampaignNumber('spend', e.target.value)}
+                    className="w-full rounded-lg border border-[#dfe5dc] px-2 py-1.5 text-center text-[12px] font-semibold tabular-nums outline-none focus:border-[#194c3c]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[10.5px] font-medium text-[#667068]">
+                    ملاحظة الفترة (اختياري)
+                  </label>
+                  <input
+                    type="text"
+                    value={campaign.note}
+                    onChange={(e) => updateCampaign('note', e.target.value)}
+                    placeholder="من 10 نوفمبر"
+                    className="w-full rounded-lg border border-[#dfe5dc] px-2 py-1.5 text-[11.5px] outline-none focus:border-[#194c3c]"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* 5. Display options */}
         <div className="space-y-3 border-t border-[#dfe5dc] pt-4">
           <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#194c3c]">
             <SlidersHorizontal className="h-3.5 w-3.5" />
