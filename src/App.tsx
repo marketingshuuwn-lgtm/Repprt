@@ -54,7 +54,14 @@ export function App() {
   const stageRef = useRef<HTMLDivElement | null>(null);
 
   const cardWidth = aspectRatio === '1:1' ? 680 : 600;
-  const cardHeight = aspectRatio === '1:1' ? 680 : 800;
+  const cardHeight =
+    aspectRatio === '1:1'
+      ? data.campaign?.enabled
+        ? 800
+        : 680
+      : data.campaign?.enabled
+        ? 920
+        : 800;
 
   useEffect(() => {
     const updateScale = () => {

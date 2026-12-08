@@ -49,6 +49,13 @@ export const ReportCard: React.FC<ReportCardProps> = ({ data, aspectRatio, cardR
 
   const formatNum = (n: number) => Math.max(0, n).toLocaleString('en-US');
   const campaign = data.campaign;
+  const hasCampaign = Boolean(campaign?.enabled);
+
+  const cardWidthPx = isSquare ? 680 : 600;
+  let cardHeightPx = isSquare ? 680 : 800;
+  if (hasCampaign) {
+    cardHeightPx = isSquare ? 800 : 920;
+  }
 
   return (
     <div
@@ -56,15 +63,15 @@ export const ReportCard: React.FC<ReportCardProps> = ({ data, aspectRatio, cardR
       ref={cardRef}
       dir="rtl"
       style={{
-        width: isSquare ? '680px' : '600px',
-        height: isSquare ? '680px' : '800px',
+        width: `${cardWidthPx}px`,
+        height: `${cardHeightPx}px`,
         backgroundColor: 'var(--paper)',
         borderRadius: 'var(--radius)',
         border: '1px solid var(--line)',
         color: 'var(--ink)',
       }}
       className={`relative flex flex-col justify-between overflow-hidden shadow-[0_24px_60px_-20px_rgba(25,76,60,0.18)] select-none ${
-        isSquare ? 'px-6 py-5' : 'px-7 py-6'
+        isSquare ? 'px-5 py-4' : hasCampaign ? 'px-6 py-5' : 'px-7 py-6'
       }`}
     >
       <div
@@ -79,7 +86,7 @@ export const ReportCard: React.FC<ReportCardProps> = ({ data, aspectRatio, cardR
         style={{ backgroundColor: 'var(--lime)' }}
       />
 
-      <header className="relative z-10 flex items-start justify-between gap-4 pt-1">
+      <header className="relative z-10 flex shrink-0 items-start justify-between gap-4 pt-1">
         <div className="min-w-0 flex-1">
           <div
             className={`inline-flex items-center gap-1.5 rounded-full border border-[#dfe5dc] bg-white px-2.5 text-[10.5px] font-medium text-[#194c3c] shadow-[0_1px_2px_rgba(0,0,0,0.03)] ${
@@ -112,7 +119,7 @@ export const ReportCard: React.FC<ReportCardProps> = ({ data, aspectRatio, cardR
             <span>فترة التقرير</span>
             <Calendar className="h-3 w-3 text-[#194c3c]" />
           </div>
-          <div className="text-right text-[11.5px] font-semibold text-[#202e28] tabular-nums whitespace-nowrap">
+          <div className="whitespace-nowrap text-right text-[11.5px] font-semibold text-[#202e28] tabular-nums">
             <span>{data.dateFrom || '1 نوفمبر'}</span>
             <span className="mx-1 text-[#667068]">—</span>
             <span>{data.dateTo || '30 نوفمبر'}</span>
@@ -121,8 +128,8 @@ export const ReportCard: React.FC<ReportCardProps> = ({ data, aspectRatio, cardR
       </header>
 
       <section
-        className={`relative z-10 overflow-hidden rounded-[20px] text-[#fafbf7] ${
-          isSquare ? 'p-3.5' : 'p-5'
+        className={`relative z-10 shrink-0 overflow-hidden rounded-[20px] text-[#fafbf7] ${
+          isSquare ? 'p-3' : hasCampaign ? 'p-4' : 'p-5'
         }`}
         style={{
           background: 'linear-gradient(135deg, #194c3c 0%, #143d30 62%, #1d5745 100%)',
@@ -143,7 +150,7 @@ export const ReportCard: React.FC<ReportCardProps> = ({ data, aspectRatio, cardR
             <div className={`flex items-baseline gap-2 ${isSquare ? 'mt-1' : 'mt-1.5'}`}>
               <span
                 className={`font-bold leading-none tracking-tight text-white tabular-nums ${
-                  isSquare ? 'text-[40px]' : 'text-[50px]'
+                  isSquare ? 'text-[36px]' : hasCampaign ? 'text-[44px]' : 'text-[50px]'
                 }`}
               >
                 {formatNum(currentTotal)}
@@ -157,8 +164,8 @@ export const ReportCard: React.FC<ReportCardProps> = ({ data, aspectRatio, cardR
                   totalDelta.direction === 'down'
                     ? 'bg-[#fee2e2] text-[#991b1b]'
                     : totalDelta.direction === 'flat'
-                    ? 'bg-white/15 text-white'
-                    : 'bg-[#d4ef9a] text-[#202e28]'
+                      ? 'bg-white/15 text-white'
+                      : 'bg-[#d4ef9a] text-[#202e28]'
                 }`}
               >
                 {totalDelta.direction === 'up' && <TrendingUp className="h-3 w-3" />}
@@ -182,7 +189,11 @@ export const ReportCard: React.FC<ReportCardProps> = ({ data, aspectRatio, cardR
               <div className={`flex items-center justify-between gap-2 ${isSquare ? 'mb-1.5' : 'mb-2.5'}`}>
                 <div className="flex flex-col">
                   <span className="text-[9.5px] text-[#eef2e9]/75">{data.baselineLabel || 'خط الأساس'}</span>
-                  <span className={`font-semibold text-white/85 tabular-nums leading-tight ${isSquare ? 'text-[16px]' : 'text-[18px]'}`}>
+                  <span
+                    className={`font-semibold leading-tight text-white/85 tabular-nums ${
+                      isSquare ? 'text-[16px]' : 'text-[18px]'
+                    }`}
+                  >
                     {formatNum(baselineTotal)}
                   </span>
                 </div>
@@ -190,8 +201,14 @@ export const ReportCard: React.FC<ReportCardProps> = ({ data, aspectRatio, cardR
                   <ArrowLeft className="h-3.5 w-3.5" />
                 </div>
                 <div className="flex flex-col text-left">
-                  <span className="text-[9.5px] text-[#d4ef9a]/90">{data.currentPeriodLabel || 'الفترة الحالية'}</span>
-                  <span className={`font-bold text-[#d4ef9a] tabular-nums leading-tight ${isSquare ? 'text-[16px]' : 'text-[18px]'}`}>
+                  <span className="text-[9.5px] text-[#d4ef9a]/90">
+                    {data.currentPeriodLabel || 'الفترة الحالية'}
+                  </span>
+                  <span
+                    className={`font-bold leading-tight text-[#d4ef9a] tabular-nums ${
+                      isSquare ? 'text-[16px]' : 'text-[18px]'
+                    }`}
+                  >
                     {formatNum(currentTotal)}
                   </span>
                 </div>
@@ -216,13 +233,13 @@ export const ReportCard: React.FC<ReportCardProps> = ({ data, aspectRatio, cardR
         </div>
       </section>
 
-      <section className="relative z-10">
+      <section className="relative z-10 shrink-0">
         <div className="mb-2 flex items-center justify-between">
           <h2 className="text-[12px] font-semibold text-[#202e28]">توزيع التفاعلات حسب الإجراء</h2>
           <span className="text-[10.5px] text-[#667068]">4 قنوات تفاعل رئيسية</span>
         </div>
 
-        <div className={`grid grid-cols-2 ${isSquare ? 'gap-2.5' : 'gap-3.5'}`}>
+        <div className={`grid grid-cols-2 ${isSquare ? 'gap-2' : hasCampaign ? 'gap-2.5' : 'gap-3.5'}`}>
           {METRIC_THEMES.map((theme) => {
             const Icon = METRIC_ICONS[theme.key];
             const val = Math.max(0, Number(data.current[theme.key]) || 0);
@@ -234,18 +251,23 @@ export const ReportCard: React.FC<ReportCardProps> = ({ data, aspectRatio, cardR
               <div
                 key={theme.key}
                 className={`relative flex flex-col justify-between overflow-hidden rounded-[18px] border bg-white ${
-                  isSquare ? 'px-3.5 py-2.5' : 'p-4'
+                  isSquare ? 'px-3 py-2' : hasCampaign ? 'px-3.5 py-2.5' : 'p-4'
                 }`}
-                style={{ borderColor: 'var(--line)', boxShadow: '0 2px 10px -4px rgba(32, 46, 40, 0.05)' }}
+                style={{
+                  borderColor: 'var(--line)',
+                  boxShadow: '0 2px 10px -4px rgba(32, 46, 40, 0.05)',
+                }}
               >
                 <div className="absolute inset-x-0 top-0 h-[3px]" style={{ backgroundColor: theme.accent }} />
 
                 <div className="flex items-center justify-between gap-2">
                   <div
-                    className={`flex items-center justify-center rounded-xl border ${isSquare ? 'h-8 w-8' : 'h-10 w-10'}`}
+                    className={`flex items-center justify-center rounded-xl border ${
+                      isSquare ? 'h-8 w-8' : 'h-9 w-9'
+                    }`}
                     style={{ backgroundColor: theme.softBg, borderColor: theme.borderTint }}
                   >
-                    <Icon className={isSquare ? 'h-4 w-4' : 'h-5 w-5'} style={{ color: theme.accent }} />
+                    <Icon className={isSquare ? 'h-4 w-4' : 'h-4.5 w-4.5'} style={{ color: theme.accent }} />
                   </div>
                   <span
                     className="rounded-full px-2 py-0.5 text-[10.5px] font-semibold tabular-nums"
@@ -255,10 +277,14 @@ export const ReportCard: React.FC<ReportCardProps> = ({ data, aspectRatio, cardR
                   </span>
                 </div>
 
-                <div className={isSquare ? 'mt-1.5' : 'mt-3'}>
+                <div className={isSquare || hasCampaign ? 'mt-1.5' : 'mt-3'}>
                   <p className="truncate text-[11.5px] font-medium text-[#667068]">{theme.label}</p>
                   <div className="mt-0.5 flex items-baseline justify-between gap-2">
-                    <span className={`font-bold leading-tight text-[#202e28] tabular-nums ${isSquare ? 'text-[24px]' : 'text-[30px]'}`}>
+                    <span
+                      className={`font-bold leading-tight text-[#202e28] tabular-nums ${
+                        isSquare ? 'text-[22px]' : hasCampaign ? 'text-[26px]' : 'text-[30px]'
+                      }`}
+                    >
                       {formatNum(val)}
                     </span>
                     {data.showMetricComparison && (
@@ -267,8 +293,8 @@ export const ReportCard: React.FC<ReportCardProps> = ({ data, aspectRatio, cardR
                           delta.direction === 'up'
                             ? 'bg-[#ecfdf5] text-[#047857]'
                             : delta.direction === 'down'
-                            ? 'bg-[#fef2f2] text-[#b91c1c]'
-                            : 'bg-[#eef2e9] text-[#667068]'
+                              ? 'bg-[#fef2f2] text-[#b91c1c]'
+                              : 'bg-[#eef2e9] text-[#667068]'
                         }`}
                       >
                         {delta.direction === 'up' && <TrendingUp className="h-2.5 w-2.5" />}
@@ -279,7 +305,7 @@ export const ReportCard: React.FC<ReportCardProps> = ({ data, aspectRatio, cardR
                   </div>
                 </div>
 
-                <div className={isSquare ? 'mt-1.5' : 'mt-2.5'}>
+                <div className={isSquare || hasCampaign ? 'mt-1.5' : 'mt-2.5'}>
                   <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#eef2e9]">
                     <div
                       className="h-full rounded-full"
@@ -299,8 +325,8 @@ export const ReportCard: React.FC<ReportCardProps> = ({ data, aspectRatio, cardR
                             delta.direction === 'up'
                               ? '#047857'
                               : delta.direction === 'down'
-                              ? '#b91c1c'
-                              : '#667068',
+                                ? '#b91c1c'
+                                : '#667068',
                         }}
                       >
                         {delta.diff === 0 ? 'بدون تغيير' : `${delta.formattedDiff} عن البداية`}
@@ -314,19 +340,24 @@ export const ReportCard: React.FC<ReportCardProps> = ({ data, aspectRatio, cardR
         </div>
       </section>
 
-      {campaign?.enabled && (
-        <section className="relative z-10">
-          <div className={`rounded-2xl border border-[#dfe5dc] bg-white ${isSquare ? 'px-3 py-2' : 'px-3.5 py-2.5'}`}>
+      {hasCampaign && (
+        <section className="relative z-10 shrink-0">
+          <div
+            className={`rounded-2xl border border-[#dfe5dc] bg-white ${
+              isSquare ? 'px-3 py-2' : 'px-3.5 py-2.5'
+            }`}
+          >
             <div className="mb-2 flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
                 <Megaphone className="h-3.5 w-3.5 text-[#194c3c]" />
                 <span className="text-[11.5px] font-semibold text-[#202e28]">الملف والإعلان</span>
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2 text-[10px] text-[#667068]">
-                {campaign.note ? <span>{campaign.note}</span> : null}
-                {campaign.spend > 0 && (
+                {campaign?.note ? <span>{campaign.note}</span> : null}
+                {campaign && campaign.spend > 0 && (
                   <span className="rounded-full bg-[#eef2e9] px-2 py-0.5 font-semibold text-[#194c3c] tabular-nums">
-                    الإنفاق: {Number(campaign.spend).toLocaleString('en-US', { maximumFractionDigits: 2 })} ر.س
+                    الإنفاق:{' '}
+                    {Number(campaign.spend).toLocaleString('en-US', { maximumFractionDigits: 2 })} ر.س
                   </span>
                 )}
               </div>
@@ -341,7 +372,7 @@ export const ReportCard: React.FC<ReportCardProps> = ({ data, aspectRatio, cardR
                 ] as const
               ).map(({ key, label, Icon }) => {
                 const profile = Math.max(0, Number(data.current[key]) || 0);
-                const ads = Math.max(0, Number(campaign[key]) || 0);
+                const ads = Math.max(0, Number(campaign?.[key]) || 0);
                 const organic = getOrganic(profile, ads);
                 return (
                   <div key={key} className="rounded-xl border border-[#dfe5dc] bg-[#fafbf7] px-2 py-1.5">
@@ -368,7 +399,7 @@ export const ReportCard: React.FC<ReportCardProps> = ({ data, aspectRatio, cardR
               })}
             </div>
 
-            {campaign.saves > 0 && (
+            {campaign && campaign.saves > 0 && (
               <div className="mt-1.5 flex items-center gap-1.5 text-[10.5px] text-[#667068]">
                 <Bookmark className="h-3 w-3 text-[#194c3c]" />
                 <span>
@@ -382,9 +413,13 @@ export const ReportCard: React.FC<ReportCardProps> = ({ data, aspectRatio, cardR
       )}
 
       {(data.showDistribution || (data.showInsight && data.insightText.trim())) && (
-        <section className={`relative z-10 ${isSquare ? 'space-y-2' : 'space-y-2.5'}`}>
+        <section className={`relative z-10 shrink-0 ${isSquare ? 'space-y-2' : 'space-y-2.5'}`}>
           {data.showDistribution && (
-            <div className={`rounded-2xl border border-[#dfe5dc] bg-white ${isSquare ? 'px-3 py-2' : 'px-3.5 py-2.5'}`}>
+            <div
+              className={`rounded-2xl border border-[#dfe5dc] bg-white ${
+                isSquare ? 'px-3 py-2' : 'px-3.5 py-2.5'
+              }`}
+            >
               <div className="mb-1.5 flex items-center justify-between text-[10.5px]">
                 <span className="font-semibold text-[#202e28]">الحصة النسبية لكل قناة</span>
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -416,7 +451,9 @@ export const ReportCard: React.FC<ReportCardProps> = ({ data, aspectRatio, cardR
 
           {data.showInsight && data.insightText.trim() && (
             <div
-              className={`flex items-center gap-2.5 rounded-2xl border border-[#dfe5dc] px-3 ${isSquare ? 'py-1.5' : 'py-2.5'}`}
+              className={`flex items-center gap-2.5 rounded-2xl border border-[#dfe5dc] px-3 ${
+                isSquare ? 'py-1.5' : 'py-2.5'
+              }`}
               style={{ backgroundColor: 'var(--soft)' }}
             >
               <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#194c3c] text-[#d4ef9a]">
@@ -428,7 +465,11 @@ export const ReportCard: React.FC<ReportCardProps> = ({ data, aspectRatio, cardR
         </section>
       )}
 
-      <footer className={`relative z-10 flex items-center justify-between border-t border-[#dfe5dc] ${isSquare ? 'pt-2' : 'pt-3'}`}>
+      <footer
+        className={`relative z-10 flex shrink-0 items-center justify-between border-t border-[#dfe5dc] ${
+          isSquare ? 'pt-2' : 'pt-3'
+        }`}
+      >
         <div className="flex items-center gap-2 text-[10.5px] text-[#667068]">
           <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#194c3c]" />
           <span>المصدر: إحصائيات الملف التجاري — جوجل</span>
