@@ -16,9 +16,11 @@ import {
   X,
   Building2,
   Plus,
+  Layers,
 } from 'lucide-react';
 import { AspectRatio, DEFAULT_NOVEMBER_REPORT, ReportData } from './types/report';
 import { ReportCard } from './components/ReportCard';
+import { ReportCardBack } from './components/ReportCardBack';
 import { EditorPanel } from './components/EditorPanel';
 import { NaqrahLogo } from './components/NaqrahLogo';
 import { ArchivePanel } from './components/ArchivePanel';
@@ -37,6 +39,10 @@ export function App() {
     current: { ...DEFAULT_NOVEMBER_REPORT.current },
     baseline: { ...DEFAULT_NOVEMBER_REPORT.baseline },
     campaign: { ...DEFAULT_NOVEMBER_REPORT.campaign },
+    showKpiCosts: DEFAULT_NOVEMBER_REPORT.showKpiCosts,
+    showKpiChannelShare: DEFAULT_NOVEMBER_REPORT.showKpiChannelShare,
+    showKpiInsight: DEFAULT_NOVEMBER_REPORT.showKpiInsight,
+    kpiInsightText: DEFAULT_NOVEMBER_REPORT.kpiInsightText,
   }));
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>('3:4');
   const [showEditor, setShowEditor] = useState<boolean>(true);
@@ -49,19 +55,22 @@ export function App() {
   const [showArchivePanel, setShowArchivePanel] = useState(false);
   const [showArchiveModal, setShowArchiveModal] = useState(false);
   const [archiveClientName, setArchiveClientName] = useState('');
+  const [cardFace, setCardFace] = useState<'front' | 'back'>('front');
+  const [showExportModal, setShowExportModal] = useState(false);
 
   const cardRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
 
   const cardWidth = aspectRatio === '1:1' ? 680 : 600;
-  const cardHeight =
-    aspectRatio === '1:1'
-      ? data.campaign?.enabled
-        ? 800
-        : 680
-      : data.campaign?.enabled
-        ? 920
-        : 800;
+  const hasCampaign = Boolean(data.campaign?.enabled);
+  const cardHeight = (() => {
+    if (cardFace === 'back') {
+      if (aspectRatio === '1:1') return hasCampaign && data.showKpiCosts ? 760 : 680;
+      return hasCampaign && data.showKpiCosts ? 880 : 800;
+    }
+    if (aspectRatio === '1:1') return hasCampaign ? 800 : 680;
+    return hasCampaign ? 920 : 800;
+  })();
 
   useEffect(() => {
     const updateScale = () => {
@@ -72,7 +81,6 @@ export function App() {
       const nextScale = Math.min(1, availW / cardWidth, availH / cardHeight);
       setScale(Math.max(0.42, nextScale));
     };
-
     updateScale();
     const observer = new ResizeObserver(updateScale);
     if (stageRef.current) observer.observe(stageRef.current);
@@ -90,27 +98,65 @@ export function App() {
     }, 2800);
   };
 
-  const handleExportPng = async () => {
-    if (!cardRef.current || isExportingPng) return;
+  const exportOneFace = async (
+    el: HTMLDivElement | null,
+    face: 'front' | 'back',
+    width: number,
+    height: number
+  ) => {
+    if (!el) throw new Error('no element');
+    const dataUrl = await toPng(el, {
+      cacheBust: true,
+      pixelRatio: 2.5,
+      width,
+      height,
+      style: { transform: 'none', margin: '0' },
+    });
+    const link = document.createElement('a');
+    const safeName =
+      (data.companyName || 'report').replace(/[^\u0600-\u06FFa-zA-Z0-9-_ ]/g, '').trim() || 'report';
+    const faceLabel = face === 'front' ? 'تقرير' : 'مؤشرات';
+    link.download = `${faceLabel}-${safeName}-${aspectRatio.replace(':', 'x')}.png`;
+    link.href = dataUrl;
+    link.click();
+  };
+
+  const getFaceHeight = (face: 'front' | 'back') => {
+    if (face === 'back') {
+      if (aspectRatio === '1:1') return hasCampaign && data.showKpiCosts ? 760 : 680;
+      return hasCampaign && data.showKpiCosts ? 880 : 800;
+    }
+    if (aspectRatio === '1:1') return hasCampaign ? 800 : 680;
+    return hasCampaign ? 920 : 800;
+  };
+
+  const handleExportPng = async (mode: 'front' | 'back' | 'both' = 'front') => {
+    if (isExportingPng) return;
     setIsExportingPng(true);
+    setShowExportModal(false);
+    const previousFace = cardFace;
     try {
-      const dataUrl = await toPng(cardRef.current, {
-        cacheBust: true,
-        pixelRatio: 2.5,
-        width: cardWidth,
-        height: cardHeight,
-        style: { transform: 'none', margin: '0' },
-      });
-      const link = document.createElement('a');
-      const safeName =
-        (data.companyName || 'report').replace(/[^\u0600-\u06FFa-zA-Z0-9-_ ]/g, '').trim() || 'report';
-      link.download = `تقرير-${safeName}-${aspectRatio.replace(':', 'x')}.png`;
-      link.href = dataUrl;
-      link.click();
-      showToastMessage('تم تحميل صورة البطاقة بجودة عالية (PNG)');
+      const waitFace = async (face: 'front' | 'back') => {
+        setCardFace(face);
+        await new Promise((r) => setTimeout(r, 150));
+      };
+
+      if (mode === 'front' || mode === 'both') {
+        await waitFace('front');
+        await exportOneFace(cardRef.current, 'front', cardWidth, getFaceHeight('front'));
+      }
+      if (mode === 'back' || mode === 'both') {
+        await waitFace('back');
+        await exportOneFace(cardRef.current, 'back', cardWidth, getFaceHeight('back'));
+      }
+
+      if (mode === 'both') showToastMessage('تم تحميل الوجهين (تقرير + مؤشرات)');
+      else if (mode === 'front') showToastMessage('تم تحميل وجه التقرير (PNG)');
+      else showToastMessage('تم تحميل وجه المؤشرات (PNG)');
     } catch {
       showToastMessage('تعذر تصدير الصورة — يمكنك استخدام الطباعة أو لقطة الشاشة');
     } finally {
+      setCardFace(previousFace);
       setIsExportingPng(false);
     }
   };
@@ -129,9 +175,7 @@ export function App() {
     showToastMessage('تم تحميل ملف HTML جاهز للطباعة والتعديل');
   };
 
-  const handlePrint = () => {
-    window.print();
-  };
+  const handlePrint = () => window.print();
 
   const openArchiveModal = () => {
     setArchiveClientName(data.companyName?.trim() || '');
@@ -154,6 +198,10 @@ export function App() {
       campaign: loaded.campaign
         ? { ...loaded.campaign }
         : { ...DEFAULT_NOVEMBER_REPORT.campaign },
+      showKpiCosts: loaded.showKpiCosts ?? true,
+      showKpiChannelShare: loaded.showKpiChannelShare ?? true,
+      showKpiInsight: loaded.showKpiInsight ?? true,
+      kpiInsightText: loaded.kpiInsightText ?? '',
     });
     setAspectRatio(ratio);
     showToastMessage('تم تحميل التقرير من الأرشيف');
@@ -253,6 +301,32 @@ export function App() {
               )}
             </button>
 
+            <div className="flex items-center gap-1 rounded-xl border border-[#dfe5dc] bg-white p-1">
+              <button
+                type="button"
+                onClick={() => setCardFace('front')}
+                className={`rounded-lg px-2.5 py-1.5 text-[11.5px] font-semibold transition ${
+                  cardFace === 'front'
+                    ? 'bg-[#194c3c] text-[#fafbf7]'
+                    : 'text-[#667068] hover:text-[#202e28]'
+                }`}
+              >
+                التقرير
+              </button>
+              <button
+                type="button"
+                onClick={() => setCardFace('back')}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11.5px] font-semibold transition ${
+                  cardFace === 'back'
+                    ? 'bg-[#194c3c] text-[#fafbf7]'
+                    : 'text-[#667068] hover:text-[#202e28]'
+                }`}
+              >
+                <Layers className="h-3 w-3" />
+                <span>المؤشرات</span>
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={openArchiveModal}
@@ -282,7 +356,7 @@ export function App() {
 
             <button
               type="button"
-              onClick={handleExportPng}
+              onClick={() => setShowExportModal(true)}
               disabled={isExportingPng}
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#194c3c] px-3.5 py-1.5 text-[12px] font-semibold text-[#fafbf7] shadow-xs transition hover:bg-[#143d30] disabled:opacity-60"
             >
@@ -317,7 +391,7 @@ export function App() {
               </button>
               <button
                 type="button"
-                onClick={handleExportPng}
+                onClick={() => handleExportPng(cardFace)}
                 className="inline-flex items-center gap-1 rounded-xl bg-[#194c3c] px-3 py-1.5 text-[11.5px] font-semibold text-white"
               >
                 <Download className="h-3.5 w-3.5 text-[#d4ef9a]" />
@@ -349,7 +423,11 @@ export function App() {
                 transformOrigin: 'center center',
               }}
             >
-              <ReportCard data={data} aspectRatio={aspectRatio} cardRef={cardRef} />
+              {cardFace === 'front' ? (
+                <ReportCard data={data} aspectRatio={aspectRatio} cardRef={cardRef} />
+              ) : (
+                <ReportCardBack data={data} aspectRatio={aspectRatio} cardRef={cardRef} />
+              )}
             </div>
           </div>
 
@@ -361,6 +439,8 @@ export function App() {
               <span>
                 {cardWidth} × {cardHeight} px
               </span>
+              <span className="text-[#dfe5dc]">|</span>
+              <span>{cardFace === 'front' ? 'وجه التقرير' : 'وجه المؤشرات'}</span>
             </div>
           )}
         </main>
@@ -386,7 +466,7 @@ export function App() {
                 </div>
                 <div>
                   <h3 className="text-[14px] font-bold text-[#202e28]">أرشفة التقرير</h3>
-                  <p className="text-[11px] text-[#667068]">احفظ التقرير تحت سجل العميل</p>
+                  <p className="text-[11px] text-[#667068]">يحفظ بيانات الوجهين معًا تحت سجل العميل</p>
                 </div>
               </div>
               <button
@@ -438,13 +518,6 @@ export function App() {
                   </div>
                 </div>
               )}
-
-              <div className="rounded-xl border border-[#dfe5dc] bg-[#eef2e9] px-3 py-2.5 text-[11.5px] text-[#667068]">
-                <span className="font-medium text-[#202e28]">الفترة:</span>{' '}
-                {data.currentPeriodLabel || `${data.dateFrom} — ${data.dateTo}`}
-                <span className="mx-1.5 text-[#dfe5dc]">|</span>
-                <span className="font-medium text-[#202e28]">المقاس:</span> {aspectRatio}
-              </div>
             </div>
 
             <div className="mt-5 flex gap-2">
@@ -462,6 +535,59 @@ export function App() {
               >
                 <Plus className="h-4 w-4" />
                 <span>حفظ في الأرشيف</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showExportModal && (
+        <div className="no-print fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-[#202e28]/40 backdrop-blur-[2px]"
+            onClick={() => setShowExportModal(false)}
+          />
+          <div
+            dir="rtl"
+            className="relative z-10 w-full max-w-[380px] rounded-2xl border border-[#dfe5dc] bg-[#fafbf7] p-5 shadow-2xl"
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <h3 className="text-[14px] font-bold text-[#202e28]">تحميل PNG</h3>
+                <p className="text-[11px] text-[#667068]">اختر الوجه أو الوجهين معًا</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowExportModal(false)}
+                className="rounded-xl border border-[#dfe5dc] bg-white p-1.5 text-[#667068] hover:bg-[#eef2e9]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => handleExportPng('front')}
+                className="flex w-full items-center justify-between rounded-xl border border-[#dfe5dc] bg-white px-4 py-3 text-[13px] font-semibold text-[#202e28] transition hover:border-[#194c3c]/40 hover:bg-[#eef2e9]"
+              >
+                <span>وجه التقرير فقط</span>
+                <Download className="h-4 w-4 text-[#194c3c]" />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleExportPng('back')}
+                className="flex w-full items-center justify-between rounded-xl border border-[#dfe5dc] bg-white px-4 py-3 text-[13px] font-semibold text-[#202e28] transition hover:border-[#194c3c]/40 hover:bg-[#eef2e9]"
+              >
+                <span>وجه المؤشرات فقط</span>
+                <Download className="h-4 w-4 text-[#194c3c]" />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleExportPng('both')}
+                className="flex w-full items-center justify-between rounded-xl bg-[#194c3c] px-4 py-3 text-[13px] font-semibold text-[#fafbf7] transition hover:bg-[#143d30]"
+              >
+                <span>الوجهان معًا</span>
+                <Layers className="h-4 w-4 text-[#d4ef9a]" />
               </button>
             </div>
           </div>
