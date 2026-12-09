@@ -152,7 +152,7 @@ export const DEFAULT_NOVEMBER_REPORT: ReportData = {
   showMetricComparison: true,
   showDistribution: true,
   showInsight: true,
-  insightText: 'ارتفاع ملحوظ في طلبات الاتجاهات والمكالمات المباشرة مقارنة بنقطة البدء.',
+  insightText: '',
   agencyName: 'وكالة نقرة',
   campaign: { ...DEFAULT_CAMPAIGN },
 };
@@ -229,4 +229,124 @@ export function computeDelta(current: number, baseline: number): DeltaInfo {
     formattedDiff,
     formattedPercent,
   };
+}
+
+/** صياغة ملخص سريع من الأرقام (نمو، قنوات، إعلان) */
+export function generateSmartInsight(data: ReportData): string {
+  const { currentTotal, baselineTotal } = getTotals(data);
+  const totalDelta = computeDelta(currentTotal, baselineTotal);
+
+  const channelLabels: Record<MetricKey, string> = {
+    directions: 'الاتجاهات',
+    calls: 'المكالمات',
+    website: 'زيارات الموقع',
+    chat: 'المحادثات',
+  };
+
+  type Ranked = {
+    key: MetricKey;
+    label: string;
+    current: number;
+    baseline: number;
+    delta: DeltaInfo;
+  };
+
+  const ranked: Ranked[] = (Object.keys(channelLabels) as MetricKey[]).map((key) => {
+    const current = Math.max(0, Number(data.current[key]) || 0);
+    const baseline = Math.max(0, Number(data.baseline[key]) || 0);
+    return {
+      key,
+      label: channelLabels[key],
+      current,
+      baseline,
+      delta: computeDelta(current, baseline),
+    };
+  });
+
+  const growing = ranked
+    .filter((c) => c.delta.direction === 'up' && c.current > 0)
+    .sort(
+      (a, b) =>
+        (b.delta.percent ?? 999) - (a.delta.percent ?? 999) || b.delta.diff - a.delta.diff
+    );
+
+  const declining = ranked
+    .filter((c) => c.delta.direction === 'down')
+    .sort((a, b) => a.delta.diff - b.delta.diff);
+
+  const parts: string[] = [];
+
+  if (totalDelta.direction === 'up' && baselineTotal > 0) {
+    parts.push(
+      `ارتفاع إجمالي التفاعلات بنسبة ${totalDelta.formattedPercent.replace('+', '')} مقارنة بنقطة البدء (${totalDelta.formattedDiff} تفاعل).`
+    );
+  } else if (totalDelta.direction === 'up' && baselineTotal === 0 && currentTotal > 0) {
+    parts.push(`بداية قوية بإجمالي ${currentTotal.toLocaleString('en-US')} تفاعلًا خلال الفترة.`);
+  } else if (totalDelta.direction === 'down') {
+    parts.push(
+      `انخفاض إجمالي التفاعلات بنسبة ${totalDelta.formattedPercent.replace('-', '')} مقارنة بنقطة البدء.`
+    );
+  } else if (currentTotal > 0) {
+    parts.push(`استقرار في إجمالي التفاعلات عند ${currentTotal.toLocaleString('en-US')} تفاعلًا.`);
+  }
+
+  if (growing.length > 0) {
+    const top = growing.slice(0, 2);
+    if (top.length === 1) {
+      const t = top[0];
+      if (t.baseline === 0) {
+        parts.push(`ظهور ${t.label} كقناة جديدة بـ ${t.current.toLocaleString('en-US')} تفاعل.`);
+      } else {
+        parts.push(
+          `أبرز نمو في ${t.label} (${t.delta.formattedPercent}، ${t.delta.formattedDiff} عن البداية).`
+        );
+      }
+    } else {
+      const names = top.map((t) => t.label).join(' و');
+      parts.push(`أبرز النمو في ${names}.`);
+    }
+  }
+
+  if (declining.length > 0 && declining[0].delta.diff <= -3) {
+    const d = declining[0];
+    parts.push(`يُلاحظ تراجع في ${d.label} (${d.delta.formattedDiff}).`);
+  }
+
+  const camp = data.campaign;
+  if (camp?.enabled) {
+    const adsCalls = Math.max(0, Number(camp.calls) || 0);
+    const profileCalls = Math.max(0, Number(data.current.calls) || 0);
+    const adsDir = Math.max(0, Number(camp.directions) || 0);
+    const profileDir = Math.max(0, Number(data.current.directions) || 0);
+
+    if (adsCalls > 0 && profileCalls > 0) {
+      const pct = Math.round((adsCalls / profileCalls) * 100);
+      if (pct >= 40) {
+        parts.push(`الإعلان ساهم بنحو ${pct}% من المكالمات.`);
+      }
+    } else if (adsDir > 0 && profileDir > 0) {
+      const pct = Math.round((adsDir / profileDir) * 100);
+      if (pct >= 40) {
+        parts.push(`الإعلان ساهم بنحو ${pct}% من الاتجاهات.`);
+      }
+    }
+
+    if (camp.spend > 0 && (adsCalls > 0 || adsDir > 0)) {
+      const actions = adsCalls + adsDir;
+      if (actions > 0) {
+        const cpa = camp.spend / actions;
+        parts.push(
+          `متوسط التكلفة لكل إجراء من الإعلان حوالي ${cpa.toLocaleString('en-US', {
+            maximumFractionDigits: 1,
+          })} ر.س.`
+        );
+      }
+    }
+  }
+
+  if (parts.length === 0) {
+    return 'تم رصد أداء الملف التجاري خلال الفترة المحددة.';
+  }
+
+  return parts.slice(0, 2).join(' ');
 }
