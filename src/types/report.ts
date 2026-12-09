@@ -9,7 +9,6 @@ export interface MetricValues {
   chat: number;
 }
 
-/** نتائج الحملة الإعلانية (مدفوع فقط) */
 export interface CampaignData {
   enabled: boolean;
   directions: number;
@@ -38,6 +37,10 @@ export interface ReportData {
   showDistribution: boolean;
   showInsight: boolean;
   insightText: string;
+  showKpiCosts: boolean;
+  showKpiChannelShare: boolean;
+  showKpiInsight: boolean;
+  kpiInsightText: string;
   agencyName: string;
   campaign: CampaignData;
 }
@@ -92,18 +95,8 @@ export const METRIC_THEMES: MetricTheme[] = [
 ];
 
 export const ARABIC_MONTHS = [
-  'يناير',
-  'فبراير',
-  'مارس',
-  'أبريل',
-  'مايو',
-  'يونيو',
-  'يوليو',
-  'أغسطس',
-  'سبتمبر',
-  'أكتوبر',
-  'نوفمبر',
-  'ديسمبر',
+  'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+  'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
 ];
 
 export function formatArabicDate(iso: string): string {
@@ -132,18 +125,8 @@ export const DEFAULT_NOVEMBER_REPORT: ReportData = {
   dateToIso: '2026-11-30',
   baselineLabel: 'خط الأساس (أكتوبر)',
   currentPeriodLabel: 'نوفمبر 2026',
-  current: {
-    directions: 123,
-    calls: 65,
-    website: 17,
-    chat: 1,
-  },
-  baseline: {
-    directions: 82,
-    calls: 44,
-    website: 10,
-    chat: 0,
-  },
+  current: { directions: 123, calls: 65, website: 17, chat: 1 },
+  baseline: { directions: 82, calls: 44, website: 10, chat: 0 },
   autoSumTotal: true,
   manualCurrentTotal: 206,
   manualBaselineTotal: 136,
@@ -151,6 +134,10 @@ export const DEFAULT_NOVEMBER_REPORT: ReportData = {
   showDistribution: true,
   showInsight: true,
   insightText: '',
+  showKpiCosts: true,
+  showKpiChannelShare: true,
+  showKpiInsight: true,
+  kpiInsightText: '',
   agencyName: 'وكالة نقرة',
   campaign: { ...DEFAULT_CAMPAIGN },
 };
@@ -190,93 +177,46 @@ export function computeDelta(current: number, baseline: number): DeltaInfo {
   const diff = current - baseline;
   const direction: 'up' | 'down' | 'flat' =
     diff > 0 ? 'up' : diff < 0 ? 'down' : 'flat';
-
   const formattedDiff = diff > 0 ? `+${diff.toLocaleString('en-US')}` : diff.toLocaleString('en-US');
-
   if (baseline === 0) {
     if (current > 0) {
-      return {
-        diff,
-        percent: null,
-        direction: 'up',
-        formattedDiff,
-        formattedPercent: 'نمو جديد',
-      };
+      return { diff, percent: null, direction: 'up', formattedDiff, formattedPercent: 'نمو جديد' };
     }
-    return {
-      diff: 0,
-      percent: 0,
-      direction: 'flat',
-      formattedDiff: '0',
-      formattedPercent: '0%',
-    };
+    return { diff: 0, percent: 0, direction: 'flat', formattedDiff: '0', formattedPercent: '0%' };
   }
-
   const rawPercent = ((current - baseline) / baseline) * 100;
   const rounded = Math.round(rawPercent * 10) / 10;
   const absFormatted = Number.isInteger(rounded)
     ? `${Math.abs(rounded)}%`
     : `${Math.abs(rounded).toFixed(1)}%`;
   const formattedPercent = diff > 0 ? `+${absFormatted}` : diff < 0 ? `-${absFormatted}` : '0%';
-
-  return {
-    diff,
-    percent: rounded,
-    direction,
-    formattedDiff,
-    formattedPercent,
-  };
+  return { diff, percent: rounded, direction, formattedDiff, formattedPercent };
 }
 
-/** صياغة ملخص سريع مختصر من الأرقام */
 export function generateSmartInsight(data: ReportData): string {
   const { currentTotal, baselineTotal } = getTotals(data);
   const totalDelta = computeDelta(currentTotal, baselineTotal);
-
   const channelLabels: Record<MetricKey, string> = {
     directions: 'الاتجاهات',
     calls: 'المكالمات',
     website: 'زيارات الموقع',
     chat: 'المحادثات',
   };
-
-  type Ranked = {
-    key: MetricKey;
-    label: string;
-    current: number;
-    baseline: number;
-    delta: DeltaInfo;
-  };
-
+  type Ranked = { key: MetricKey; label: string; current: number; baseline: number; delta: DeltaInfo };
   const ranked: Ranked[] = (Object.keys(channelLabels) as MetricKey[]).map((key) => {
     const current = Math.max(0, Number(data.current[key]) || 0);
     const baseline = Math.max(0, Number(data.baseline[key]) || 0);
-    return {
-      key,
-      label: channelLabels[key],
-      current,
-      baseline,
-      delta: computeDelta(current, baseline),
-    };
+    return { key, label: channelLabels[key], current, baseline, delta: computeDelta(current, baseline) };
   });
-
   const growing = ranked
     .filter((c) => c.delta.direction === 'up' && c.current > 0)
-    .sort(
-      (a, b) =>
-        (b.delta.percent ?? 999) - (a.delta.percent ?? 999) || b.delta.diff - a.delta.diff
-    );
-
+    .sort((a, b) => (b.delta.percent ?? 999) - (a.delta.percent ?? 999) || b.delta.diff - a.delta.diff);
   const declining = ranked
     .filter((c) => c.delta.direction === 'down')
     .sort((a, b) => a.delta.diff - b.delta.diff);
-
   const parts: string[] = [];
-
   if (totalDelta.direction === 'up' && baselineTotal > 0) {
-    parts.push(
-      `ارتفاع التفاعلات ${totalDelta.formattedPercent} (${totalDelta.formattedDiff}) مقارنة بنقطة البدء.`
-    );
+    parts.push(`ارتفاع التفاعلات ${totalDelta.formattedPercent} (${totalDelta.formattedDiff}) مقارنة بنقطة البدء.`);
   } else if (totalDelta.direction === 'up' && baselineTotal === 0 && currentTotal > 0) {
     parts.push(`بداية قوية بإجمالي ${currentTotal.toLocaleString('en-US')} تفاعلًا خلال الفترة.`);
   } else if (totalDelta.direction === 'down') {
@@ -284,58 +224,123 @@ export function generateSmartInsight(data: ReportData): string {
   } else if (currentTotal > 0) {
     parts.push(`استقرار في إجمالي التفاعلات عند ${currentTotal.toLocaleString('en-US')} تفاعلًا.`);
   }
-
   if (growing.length > 0) {
     const top = growing.slice(0, 2);
     if (top.length === 1) {
       const t = top[0];
-      if (t.baseline === 0) {
-        parts.push(`ظهور ${t.label} كقناة جديدة بـ ${t.current.toLocaleString('en-US')} تفاعل.`);
-      } else {
-        parts.push(`أبرز نمو: ${t.label} ${t.delta.formattedPercent}.`);
-      }
+      if (t.baseline === 0) parts.push(`ظهور ${t.label} كقناة جديدة بـ ${t.current.toLocaleString('en-US')} تفاعل.`);
+      else parts.push(`أبرز نمو: ${t.label} ${t.delta.formattedPercent}.`);
     } else {
-      const names = top.map((t) => t.label).join(' و');
-      parts.push(`أبرز النمو في ${names}.`);
+      parts.push(`أبرز النمو في ${top.map((t) => t.label).join(' و')}.`);
     }
   }
-
   if (declining.length > 0 && declining[0].delta.diff <= -3) {
     const d = declining[0];
     parts.push(`تراجع في ${d.label} (${d.delta.formattedDiff}).`);
   }
-
   const camp = data.campaign;
   if (camp?.enabled) {
     const adsCalls = Math.max(0, Number(camp.calls) || 0);
     const profileCalls = Math.max(0, Number(data.current.calls) || 0);
     const adsDir = Math.max(0, Number(camp.directions) || 0);
     const profileDir = Math.max(0, Number(data.current.directions) || 0);
-
     if (adsCalls > 0 && profileCalls > 0) {
       const pct = Math.round((adsCalls / profileCalls) * 100);
-      if (pct >= 40) {
-        parts.push(`الإعلان ساهم بنحو ${pct}% من المكالمات.`);
-      }
+      if (pct >= 40) parts.push(`الإعلان ساهم بنحو ${pct}% من المكالمات.`);
     } else if (adsDir > 0 && profileDir > 0) {
       const pct = Math.round((adsDir / profileDir) * 100);
-      if (pct >= 40) {
-        parts.push(`الإعلان ساهم بنحو ${pct}% من الاتجاهات.`);
-      }
+      if (pct >= 40) parts.push(`الإعلان ساهم بنحو ${pct}% من الاتجاهات.`);
     }
   }
-
-  if (parts.length === 0) {
-    return 'تم رصد أداء الملف التجاري خلال الفترة المحددة.';
-  }
-
+  if (parts.length === 0) return 'تم رصد أداء الملف التجاري خلال الفترة المحددة.';
   if (parts.length === 1) return parts[0];
-
   const a = parts[0].replace(/\.$/, '');
   const b = parts[1].replace(/\.$/, '');
   const combined = `${a} — ${b}.`;
-  if (combined.length > 110) {
-    return parts[0];
-  }
+  if (combined.length > 110) return parts[0];
   return combined;
+}
+
+export interface KpiSnapshot {
+  growthPercentLabel: string;
+  growthDiffLabel: string;
+  growthDirection: 'up' | 'down' | 'flat';
+  topChannelLabel: string;
+  topChannelPercentLabel: string;
+  adsShareOfCalls: number | null;
+  adsShareOfDirections: number | null;
+  costPerCall: number | null;
+  costPerDirection: number | null;
+  costPerAction: number | null;
+  insight: string;
+}
+
+export function computeKpis(data: ReportData): KpiSnapshot {
+  const { currentTotal, baselineTotal } = getTotals(data);
+  const totalDelta = computeDelta(currentTotal, baselineTotal);
+  const channelLabels: Record<MetricKey, string> = {
+    directions: 'الاتجاهات',
+    calls: 'المكالمات',
+    website: 'زيارات الموقع',
+    chat: 'المحادثات',
+  };
+  let topKey: MetricKey = 'directions';
+  let topDelta = computeDelta(data.current.directions, data.baseline.directions);
+  (Object.keys(channelLabels) as MetricKey[]).forEach((key) => {
+    const d = computeDelta(data.current[key], data.baseline[key]);
+    const score = d.percent ?? (d.diff > 0 ? 999 : -999);
+    const topScore = topDelta.percent ?? (topDelta.diff > 0 ? 999 : -999);
+    if (score > topScore || (score === topScore && d.diff > topDelta.diff)) {
+      topKey = key;
+      topDelta = d;
+    }
+  });
+  const camp = data.campaign;
+  const enabled = Boolean(camp?.enabled);
+  const adsCalls = enabled ? Math.max(0, Number(camp?.calls) || 0) : 0;
+  const adsDir = enabled ? Math.max(0, Number(camp?.directions) || 0) : 0;
+  const spend = enabled ? Math.max(0, Number(camp?.spend) || 0) : 0;
+  const profileCalls = Math.max(0, Number(data.current.calls) || 0);
+  const profileDir = Math.max(0, Number(data.current.directions) || 0);
+  const adsShareOfCalls = enabled && profileCalls > 0 ? Math.round((adsCalls / profileCalls) * 100) : null;
+  const adsShareOfDirections =
+    enabled && profileDir > 0 ? Math.round((adsDir / profileDir) * 100) : null;
+  const costPerCall = enabled && adsCalls > 0 ? spend / adsCalls : null;
+  const costPerDirection = enabled && adsDir > 0 ? spend / adsDir : null;
+  const actions = adsCalls + adsDir;
+  const costPerAction = enabled && actions > 0 ? spend / actions : null;
+  let insight = data.kpiInsightText?.trim() || '';
+  if (!insight) {
+    const bits: string[] = [];
+    if (totalDelta.direction === 'up') bits.push(`نمو التفاعلات ${totalDelta.formattedPercent}`);
+    else if (totalDelta.direction === 'down') bits.push(`تراجع التفاعلات ${totalDelta.formattedPercent}`);
+    if (adsShareOfCalls != null && adsShareOfCalls >= 40) {
+      bits.push(`الإعلان يساهم بنحو ${adsShareOfCalls}% من المكالمات`);
+    } else if (adsShareOfDirections != null && adsShareOfDirections >= 40) {
+      bits.push(`الإعلان يساهم بنحو ${adsShareOfDirections}% من الاتجاهات`);
+    }
+    if (costPerCall != null) {
+      bits.push(
+        `تكلفة الاتصال ${costPerCall.toLocaleString('en-US', { maximumFractionDigits: 1 })} ر.س`
+      );
+    }
+    insight = bits.length ? bits.slice(0, 2).join(' — ') + '.' : 'ملخص مؤشرات الأداء للفترة المحددة.';
+  }
+  return {
+    growthPercentLabel: totalDelta.formattedPercent,
+    growthDiffLabel: totalDelta.formattedDiff,
+    growthDirection: totalDelta.direction,
+    topChannelLabel: channelLabels[topKey],
+    topChannelPercentLabel: topDelta.formattedPercent,
+    adsShareOfCalls,
+    adsShareOfDirections,
+    costPerCall,
+    costPerDirection,
+    costPerAction,
+    insight,
+  };
+}
+
+export function generateKpiInsight(data: ReportData): string {
+  return computeKpis({ ...data, kpiInsightText: '' }).insight;
 }
