@@ -15,9 +15,9 @@ export interface CampaignData {
   directions: number;
   calls: number;
   website: number;
-  saves: number; // حفظ أو مشاركة
-  spend: number; // بالريال
-  note: string; // مثل: من 10 نوفمبر
+  saves: number;
+  spend: number;
+  note: string;
 }
 
 export interface ReportData {
@@ -25,7 +25,6 @@ export interface ReportData {
   companySubtitle: string;
   dateFrom: string;
   dateTo: string;
-  /** قيم ISO اختيارية للتقويم */
   dateFromIso: string;
   dateToIso: string;
   baselineLabel: string;
@@ -107,7 +106,6 @@ export const ARABIC_MONTHS = [
   'ديسمبر',
 ];
 
-/** يحول YYYY-MM-DD إلى «1 نوفمبر 2026» */
 export function formatArabicDate(iso: string): string {
   if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || '';
   const [y, m, d] = iso.split('-').map(Number);
@@ -176,7 +174,6 @@ export function getTotals(data: ReportData) {
   return { currentTotal, baselineTotal };
 }
 
-/** العضوي = الملف − الإعلان (لا يقل عن صفر) */
 export function getOrganic(profile: number, ads: number): number {
   return Math.max(0, (Number(profile) || 0) - (Number(ads) || 0));
 }
@@ -231,7 +228,7 @@ export function computeDelta(current: number, baseline: number): DeltaInfo {
   };
 }
 
-/** صياغة ملخص سريع من الأرقام (نمو، قنوات، إعلان) */
+/** صياغة ملخص سريع مختصر من الأرقام */
 export function generateSmartInsight(data: ReportData): string {
   const { currentTotal, baselineTotal } = getTotals(data);
   const totalDelta = computeDelta(currentTotal, baselineTotal);
@@ -278,14 +275,12 @@ export function generateSmartInsight(data: ReportData): string {
 
   if (totalDelta.direction === 'up' && baselineTotal > 0) {
     parts.push(
-      `ارتفاع إجمالي التفاعلات بنسبة ${totalDelta.formattedPercent.replace('+', '')} مقارنة بنقطة البدء (${totalDelta.formattedDiff} تفاعل).`
+      `ارتفاع التفاعلات ${totalDelta.formattedPercent} (${totalDelta.formattedDiff}) مقارنة بنقطة البدء.`
     );
   } else if (totalDelta.direction === 'up' && baselineTotal === 0 && currentTotal > 0) {
     parts.push(`بداية قوية بإجمالي ${currentTotal.toLocaleString('en-US')} تفاعلًا خلال الفترة.`);
   } else if (totalDelta.direction === 'down') {
-    parts.push(
-      `انخفاض إجمالي التفاعلات بنسبة ${totalDelta.formattedPercent.replace('-', '')} مقارنة بنقطة البدء.`
-    );
+    parts.push(`انخفاض التفاعلات ${totalDelta.formattedPercent} مقارنة بنقطة البدء.`);
   } else if (currentTotal > 0) {
     parts.push(`استقرار في إجمالي التفاعلات عند ${currentTotal.toLocaleString('en-US')} تفاعلًا.`);
   }
@@ -297,9 +292,7 @@ export function generateSmartInsight(data: ReportData): string {
       if (t.baseline === 0) {
         parts.push(`ظهور ${t.label} كقناة جديدة بـ ${t.current.toLocaleString('en-US')} تفاعل.`);
       } else {
-        parts.push(
-          `أبرز نمو في ${t.label} (${t.delta.formattedPercent}، ${t.delta.formattedDiff} عن البداية).`
-        );
+        parts.push(`أبرز نمو: ${t.label} ${t.delta.formattedPercent}.`);
       }
     } else {
       const names = top.map((t) => t.label).join(' و');
@@ -309,7 +302,7 @@ export function generateSmartInsight(data: ReportData): string {
 
   if (declining.length > 0 && declining[0].delta.diff <= -3) {
     const d = declining[0];
-    parts.push(`يُلاحظ تراجع في ${d.label} (${d.delta.formattedDiff}).`);
+    parts.push(`تراجع في ${d.label} (${d.delta.formattedDiff}).`);
   }
 
   const camp = data.campaign;
@@ -330,23 +323,19 @@ export function generateSmartInsight(data: ReportData): string {
         parts.push(`الإعلان ساهم بنحو ${pct}% من الاتجاهات.`);
       }
     }
-
-    if (camp.spend > 0 && (adsCalls > 0 || adsDir > 0)) {
-      const actions = adsCalls + adsDir;
-      if (actions > 0) {
-        const cpa = camp.spend / actions;
-        parts.push(
-          `متوسط التكلفة لكل إجراء من الإعلان حوالي ${cpa.toLocaleString('en-US', {
-            maximumFractionDigits: 1,
-          })} ر.س.`
-        );
-      }
-    }
   }
 
   if (parts.length === 0) {
     return 'تم رصد أداء الملف التجاري خلال الفترة المحددة.';
   }
 
-  return parts.slice(0, 2).join(' ');
+  if (parts.length === 1) return parts[0];
+
+  const a = parts[0].replace(/\.$/, '');
+  const b = parts[1].replace(/\.$/, '');
+  const combined = `${a} — ${b}.`;
+  if (combined.length > 110) {
+    return parts[0];
+  }
+  return combined;
 }
