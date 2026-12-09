@@ -20,6 +20,7 @@ import {
   ReportData,
   getTotals,
   formatArabicDate,
+  generateSmartInsight,
 } from '../types/report';
 
 interface EditorPanelProps {
@@ -60,7 +61,10 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ data, onChange }) => {
     });
   };
 
-  const updateCampaignNumber = (key: 'directions' | 'calls' | 'website' | 'saves' | 'spend', raw: string) => {
+  const updateCampaignNumber = (
+    key: 'directions' | 'calls' | 'website' | 'saves' | 'spend',
+    raw: string
+  ) => {
     const parsed = raw === '' ? 0 : Math.max(0, parseFloat(raw) || 0);
     updateCampaign(key, parsed);
   };
@@ -84,10 +88,7 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ data, onChange }) => {
   };
 
   return (
-    <aside
-      dir="rtl"
-      className="no-print flex h-full flex-col border-l border-[#dfe5dc] bg-[#fafbf7]"
-    >
+    <aside dir="rtl" className="no-print flex h-full flex-col border-l border-[#dfe5dc] bg-[#fafbf7]">
       <div className="flex items-center justify-between border-b border-[#dfe5dc] px-5 py-4">
         <div>
           <h2 className="text-[14px] font-bold text-[#202e28]">تعديل معطيات التقرير</h2>
@@ -105,7 +106,6 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ data, onChange }) => {
       </div>
 
       <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
-        {/* 1. Entity Info */}
         <div className="space-y-2.5">
           <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#194c3c]">
             <Building2 className="h-3.5 w-3.5" />
@@ -113,9 +113,7 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ data, onChange }) => {
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-medium text-[#667068]">
-              اسم الجهة أو الشركة
-            </label>
+            <label className="mb-1 block text-[11px] font-medium text-[#667068]">اسم الجهة أو الشركة</label>
             <input
               type="text"
               value={data.companyName}
@@ -126,9 +124,7 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ data, onChange }) => {
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-medium text-[#667068]">
-              وصف فرعي (اختياري)
-            </label>
+            <label className="mb-1 block text-[11px] font-medium text-[#667068]">وصف فرعي (اختياري)</label>
             <input
               type="text"
               value={data.companySubtitle}
@@ -139,7 +135,6 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ data, onChange }) => {
           </div>
         </div>
 
-        {/* 2. Date Range */}
         <div className="space-y-2.5 border-t border-[#dfe5dc] pt-4">
           <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#194c3c]">
             <CalendarRange className="h-3.5 w-3.5" />
@@ -171,9 +166,7 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ data, onChange }) => {
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-[#667068]">
-                مسمى نقطة البدء (وين كنا)
-              </label>
+              <label className="mb-1 block text-[11px] font-medium text-[#667068]">مسمى نقطة البدء (وين كنا)</label>
               <input
                 type="text"
                 value={data.baselineLabel}
@@ -182,9 +175,7 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ data, onChange }) => {
               />
             </div>
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-[#667068]">
-                مسمى الآن (فين صرنا)
-              </label>
+              <label className="mb-1 block text-[11px] font-medium text-[#667068]">مسمى الآن (فين صرنا)</label>
               <input
                 type="text"
                 value={data.currentPeriodLabel}
@@ -195,7 +186,6 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ data, onChange }) => {
           </div>
         </div>
 
-        {/* 3. Metrics */}
         <div className="space-y-2.5 border-t border-[#dfe5dc] pt-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#194c3c]">
@@ -234,11 +224,8 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ data, onChange }) => {
                     >
                       <Icon className="h-3.5 w-3.5" />
                     </span>
-                    <span className="truncate text-[11.5px] font-medium text-[#202e28]">
-                      {theme.shortLabel}
-                    </span>
+                    <span className="truncate text-[11.5px] font-medium text-[#202e28]">{theme.shortLabel}</span>
                   </div>
-
                   <div className="col-span-3">
                     <input
                       type="number"
@@ -248,7 +235,6 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ data, onChange }) => {
                       className="w-full rounded-lg border border-[#dfe5dc] bg-[#fafbf7] px-2 py-1 text-center text-[12px] font-medium text-[#667068] tabular-nums outline-none focus:border-[#194c3c] focus:bg-white"
                     />
                   </div>
-
                   <div className="col-span-3">
                     <input
                       type="number"
@@ -267,9 +253,7 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ data, onChange }) => {
             <div className="col-span-6 text-[11.5px] font-bold text-[#194c3c]">كلّ التفاعلات</div>
             <div className="col-span-3">
               {data.autoSumTotal ? (
-                <div className="py-1 text-center text-[12px] font-semibold text-[#667068] tabular-nums">
-                  {baselineTotal}
-                </div>
+                <div className="py-1 text-center text-[12px] font-semibold text-[#667068] tabular-nums">{baselineTotal}</div>
               ) : (
                 <input
                   type="number"
@@ -284,9 +268,7 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ data, onChange }) => {
             </div>
             <div className="col-span-3">
               {data.autoSumTotal ? (
-                <div className="py-1 text-center text-[13px] font-bold text-[#194c3c] tabular-nums">
-                  {currentTotal}
-                </div>
+                <div className="py-1 text-center text-[13px] font-bold text-[#194c3c] tabular-nums">{currentTotal}</div>
               ) : (
                 <input
                   type="number"
@@ -302,7 +284,6 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ data, onChange }) => {
           </div>
         </div>
 
-        {/* 4. Campaign */}
         <div className="space-y-2.5 border-t border-[#dfe5dc] pt-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#194c3c]">
@@ -325,7 +306,6 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ data, onChange }) => {
               <p className="text-[10.5px] leading-relaxed text-[#667068]">
                 أدخل أرقام الإعلان فقط. يُحسب الباقي من الملف تلقائياً (الملف − الإعلان).
               </p>
-
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="mb-1 flex items-center gap-1 text-[10.5px] font-medium text-[#667068]">
@@ -376,12 +356,9 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ data, onChange }) => {
                   />
                 </div>
               </div>
-
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="mb-1 block text-[10.5px] font-medium text-[#667068]">
-                    الإنفاق (ر.س)
-                  </label>
+                  <label className="mb-1 block text-[10.5px] font-medium text-[#667068]">الإنفاق (ر.س)</label>
                   <input
                     type="number"
                     min={0}
@@ -392,9 +369,7 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ data, onChange }) => {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-[10.5px] font-medium text-[#667068]">
-                    ملاحظة الفترة (اختياري)
-                  </label>
+                  <label className="mb-1 block text-[10.5px] font-medium text-[#667068]">ملاحظة الفترة (اختياري)</label>
                   <input
                     type="text"
                     value={campaign.note}
@@ -408,7 +383,6 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ data, onChange }) => {
           )}
         </div>
 
-        {/* 5. Display options */}
         <div className="space-y-3 border-t border-[#dfe5dc] pt-4">
           <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#194c3c]">
             <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -448,17 +422,27 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({ data, onChange }) => {
           </div>
 
           {data.showInsight && (
-            <div>
-              <label className="mb-1 block text-[11px] font-medium text-[#667068]">
-                نص الملخص السريع
-              </label>
-              <input
-                type="text"
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label className="block text-[11px] font-medium text-[#667068]">نص الملخص السريع</label>
+                <button
+                  type="button"
+                  onClick={() => updateField('insightText', generateSmartInsight(data))}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#194c3c]/25 bg-[#eef2e9] px-2.5 py-1 text-[11px] font-semibold text-[#194c3c] transition hover:bg-[#dfe5dc]"
+                >
+                  توليد ذكي
+                </button>
+              </div>
+              <textarea
                 value={data.insightText}
                 onChange={(e) => updateField('insightText', e.target.value)}
-                placeholder="جملة قصيرة تلخص أبرز نمو في الشهر..."
-                className="w-full rounded-xl border border-[#dfe5dc] bg-white px-3 py-2 text-[12px] text-[#202e28] outline-none transition focus:border-[#194c3c]"
+                rows={3}
+                placeholder="اضغط «توليد ذكي» لصياغة ملخص من الأرقام، أو اكتب يدويًا..."
+                className="w-full resize-none rounded-xl border border-[#dfe5dc] bg-white px-3 py-2 text-[12px] leading-relaxed text-[#202e28] outline-none transition focus:border-[#194c3c]"
               />
+              <p className="text-[10px] text-[#667068]">
+                التوليد يقرأ النمو/التراجع والقنوات الأبرز ونتائج الإعلان إن وُجدت. يمكنك تعديل النص بعد التوليد.
+              </p>
             </div>
           )}
         </div>
